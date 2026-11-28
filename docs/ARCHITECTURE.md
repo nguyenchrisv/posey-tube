@@ -1,8 +1,28 @@
 # posey-tube architecture
 
-posey-tube is Onyx's **GPIO gateway**: a Raspberry Pi Zero W on the lab Wi-Fi that lets other lab services (Bay Board, scripts on onyx-ops/dev-01) read inputs and drive outputs over HTTP. Wi-Fi/Bluetooth device bridging stays in `golden-gate`; posey-tube is wired I/O only.
+posey-tube is Onyx's **GPIO gateway**: a LAN service that lets other lab services (Bay Board, scripts on onyx-ops/dev-01) read inputs and drive outputs over HTTP. The primary target is now the Seeed XIAO ESP32-C6 firmware. The Raspberry Pi implementation below remains as a legacy reference and test oracle. Wi-Fi/Bluetooth device bridging stays in `golden-gate`; posey-tube is wired I/O only.
 
-## Hardware and OS
+## Current target: Seeed XIAO ESP32-C6 (#12)
+- `firmware/` contains PlatformIO / Arduino-ESP32 3.3.13 firmware. The native
+  portable core covers toggles, debounce, LED modes, validation, auth and the
+  CRC/versioned NVS state codec; Arduino adapters own GPIO, HTTP, Wi-Fi, mDNS,
+  provisioning and OTA.
+- Switches `key1_sw`–`key4_sw`: D0/D1/D2/D3 = GPIO0/1/2/21, internal pull-up,
+  pressed LOW. Indicators `key1_led`–`key4_led`: D8/D9/D10/D4 =
+  GPIO19/20/18/22, each through 100 Ω to its LED anode; cathode to GND.
+- `src/app_config.h` selects press (default) or value LED mode. All LEDs are
+  driven low before Wi-Fi. Direct writes to indicator outputs return 409.
+- USB provisioning writes Wi-Fi/API/OTA credentials to NVS without printing or
+  saving them in the repo. OTA accepts `firmware.bin` over authenticated HTTP.
+- Hostname is `posey-tube.local`; port remains 8090. Christopher/Richard move
+  the CCTW-IoT allowlist entry and 10.0.0.25 DHCP reservation from the old Pi
+  to the XIAO MAC before running both services.
+- The pin/toggle JSON shapes are documented in `firmware/README.md` and
+  `docs/ESP32C6.md`. No non-indicator load is fitted; a future one must retain
+  the monotonic `max_on_s` and all-off safety behavior.
+- First flash, power-on and hardware/OTA QA are Christopher's operations.
+
+## Legacy hardware and OS
 - Raspberry Pi Zero W v1.1: single-core ARMv6, 512 MB RAM, 2.4 GHz Wi-Fi only, no Ethernet.
 - Raspberry Pi OS Lite **32-bit** (Trixie, **Python 3.13**). The Zero W can't run 64-bit, and current Node builds don't support ARMv6, so the service is Python.
 - GPIO access via **gpiozero** with the **lgpio** pin factory (`python3-lgpio` from apt; the venv uses `--system-site-packages`).
@@ -13,7 +33,7 @@ posey-tube is Onyx's **GPIO gateway**: a Raspberry Pi Zero W on the lab Wi-Fi th
 - Loads (relays, motors, fans, LED strips) are never driven directly from a pin: use a driver (MOSFET or relay module with transistor driver and flyback diode).
 - **Mains voltage is out of scope** for anything hand-wired. Mains loads only through a certified, enclosed relay module or a smart plug, and are flagged as a hazard in the issue, PR and message. Christopher wires and powers hardware for the first time.
 
-## Software shape
+## Legacy Pi software shape
 ```
 posey_tube/
   config.py   # loads /etc/posey-tube/config.toml (pins) and secrets.env (API token)
